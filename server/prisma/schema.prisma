@@ -1,0 +1,102 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String?  @unique
+  phone        String?  @unique
+  passwordHash String?
+  displayName  String   @default("用户")
+  provider     String   @default("password")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  documents     Document[]
+  chunks        Chunk[]
+  conversations Conversation[]
+  messages      Message[]
+
+  @@map("users")
+}
+
+model VerificationCode {
+  id          String   @id @default(uuid()) @db.Uuid
+  channel     String
+  recipient   String
+  code        String
+  expiresAt   DateTime
+  consumedAt  DateTime?
+  createdAt   DateTime @default(now())
+
+  @@index([channel, recipient])
+  @@map("verification_codes")
+}
+
+model Document {
+  id         BigInt   @id @default(autoincrement())
+  ownerId    String   @db.Uuid
+  name       String
+  storageKey String
+  sizeBytes  Int      @default(0)
+  chunkCount Int      @default(0)
+  status     String   @default("ready")
+  createdAt  DateTime @default(now())
+
+  owner  User    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  chunks Chunk[]
+
+  @@index([ownerId])
+  @@map("kb_documents")
+}
+
+model Chunk {
+  id         BigInt   @id @default(autoincrement())
+  ownerId    String   @db.Uuid
+  documentId BigInt
+  chunkIndex Int
+  content    String
+  createdAt  DateTime @default(now())
+
+  owner    User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, documentId])
+  @@map("kb_chunks")
+}
+
+model Conversation {
+  id        BigInt   @id @default(autoincrement())
+  ownerId   String   @db.Uuid
+  title     String   @default("新对话")
+  modelId   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  owner    User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@index([ownerId])
+  @@map("chat_conversations")
+}
+
+model Message {
+  id             BigInt   @id @default(autoincrement())
+  ownerId        String   @db.Uuid
+  conversationId BigInt
+  role           String
+  content        String
+  sources        Json     @default("[]")
+  createdAt      DateTime @default(now())
+
+  owner        User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId])
+  @@map("chat_messages")
+}
