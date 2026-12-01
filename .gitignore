@@ -44,3 +44,7 @@ desktop.ini
 
 # 本地智能体工作数据（仅保留在本机，不入库）
 .workbuddy/
+
+# 临时脚本与本地草稿
+.tmp-e2e/
+*.local
