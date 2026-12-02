@@ -5,7 +5,7 @@ import {
   Bot, ChevronDown, CircleStop, MessageSquarePlus, Send, Settings2,
   Sparkles, Trash2, UserRound,
 } from 'lucide-react'
-import { deleteConversation, listConversations, listMessages } from '../lib/api'
+import { deleteConversation, listConversations, listMessages, checkLlm, type LlmCheckResult } from '../lib/api'
 import { friendlyError, listModels, streamChat, type ChatMsg, type ModelOption } from '../lib/llm'
 import { DEFAULT_PROVIDER, saveProvider } from '../lib/provider'
 import type {
@@ -34,6 +34,8 @@ export function ChatView({ provider, setProvider, onError }: Props) {
   const [model, setModel] = useState('')
   const [showSettings, setShowSettings] = useState(false)
   const [draft, setDraft] = useState<ProviderConfig>({ ...DEFAULT_PROVIDER })
+  const [checking, setChecking] = useState(false)
+  const [checkResult, setCheckResult] = useState<LlmCheckResult | null>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
   const abortRef = useRef<AbortController | null>(null)
   /** 自增序号，保证同一次提问里的气泡 id 不重复 */
@@ -198,6 +200,28 @@ export function ChatView({ provider, setProvider, onError }: Props) {
     setModel(next.mode === 'custom' ? next.model : model)
   }
 
+  /** 测试模型通道：填完配置立刻能看到结论，不必发消息去猜哪里错了 */
+  async function handleCheck() {
+    if (!draft.baseUrl.trim() || !draft.apiKey.trim() || !draft.model.trim()) {
+      setCheckResult({ ok: false, message: '请先填写完整的 API 地址、密钥和模型名' })
+      return
+    }
+    setChecking(true)
+    setCheckResult(null)
+    try {
+      const result = await checkLlm({
+        baseUrl: draft.baseUrl.trim(),
+        apiKey: draft.apiKey.trim(),
+        model: draft.model.trim(),
+      })
+      setCheckResult(result)
+    } catch (error) {
+      setCheckResult({ ok: false, message: error instanceof Error ? error.message : '检测失败' })
+    } finally {
+      setChecking(false)
+    }
+  }
+
   return (
     <div className="chat-layout">
       <aside className="conversation-sidebar">
@@ -254,7 +278,7 @@ export function ChatView({ provider, setProvider, onError }: Props) {
             <button
               className="icon-btn"
               title="模型设置"
-              onClick={() => { setDraft(provider); setShowSettings((v) => !v) }}
+              onClick={() => { setDraft(provider); setCheckResult(null); setShowSettings((v) => !v) }}
             >
               <Settings2 size={18} />
             </button>
@@ -275,12 +299,25 @@ export function ChatView({ provider, setProvider, onError }: Props) {
             </div>
             {draft.mode === 'custom' && (
               <>
-                <input placeholder="API 地址，如 https://api.openai.com/v1" value={draft.baseUrl} onChange={(e) => setDraft({ ...draft, baseUrl: e.target.value })} />
-                <input placeholder="模型名称，如 gpt-4o-mini" value={draft.model} onChange={(e) => setDraft({ ...draft, model: e.target.value })} />
-                <input type="password" placeholder="API Key（仅保存在本机浏览器）" value={draft.apiKey} onChange={(e) => setDraft({ ...draft, apiKey: e.target.value })} />
+                <input placeholder="API 地址，如 https://api.deepseek.com/v1" value={draft.baseUrl} onChange={(e) => { setDraft({ ...draft, baseUrl: e.target.value }); setCheckResult(null) }} />
+                <input placeholder="模型名称，如 deepseek-chat" value={draft.model} onChange={(e) => { setDraft({ ...draft, model: e.target.value }); setCheckResult(null) }} />
+                <input type="password" placeholder="API Key（仅保存在本机浏览器）" value={draft.apiKey} onChange={(e) => { setDraft({ ...draft, apiKey: e.target.value }); setCheckResult(null) }} />
               </>
             )}
-            <button className="primary-btn small" onClick={saveSettings}>保存设置</button>
+            <div className="settings-actions">
+              {draft.mode === 'custom' && (
+                <button className="secondary-btn small" onClick={handleCheck} disabled={checking}>
+                  {checking ? '检测中…' : '测试连接'}
+                </button>
+              )}
+              <button className="primary-btn small" onClick={saveSettings}>保存设置</button>
+            </div>
+            {checkResult && (
+              <div className={`check-result ${checkResult.ok ? 'ok' : 'fail'}`}>
+                <strong>{checkResult.ok ? '✓ ' : '✕ '}{checkResult.message}</strong>
+                {checkResult.detail && <span>{checkResult.detail}</span>}
+              </div>
+            )}
           </div>
         )}
 

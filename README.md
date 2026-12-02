@@ -8,7 +8,7 @@
 | --- | --- |
 | 前端 | React 18 + Vite 5 + TypeScript |
 | 后端 | NestJS 10 + Prisma 5 |
-| 数据库 | PostgreSQL（当前为远程虚拟机 `192.168.100.101:5432`） |
+| 数据库 | PostgreSQL（远程虚拟机 `192.168.100.101:5432`，库名 `ai_support_kb`） |
 | 认证 | JWT（邮箱密码注册登录）+ 验证码（开发模式） |
 
 ```text
@@ -108,7 +108,7 @@ VITE_API_BASE=http://127.0.0.1:3001/api
 
 | 变量 | 用途 |
 | --- | --- |
-| `DATABASE_URL` | PostgreSQL 连接串 |
+| `DATABASE_URL` | PostgreSQL 连接串，当前库名 `ai_support_kb` |
 | `JWT_SECRET` | 登录令牌签名密钥；生产环境至少 16 位，否则启动即报错 |
 | `PORT` | 后端端口，默认 3001 |
 | `HOST` | 监听地址，默认 `127.0.0.1`（仅本机）；局域网访问改为 `0.0.0.0` |
@@ -119,10 +119,17 @@ VITE_API_BASE=http://127.0.0.1:3001/api
 | `SMTP_*` | 接真实邮件发送时填写 |
 | `WECHAT_*` / `WORKBUDDY_*` | 扫码 / OAuth 登录凭证，当前为预留接口 |
 | `BUILTIN_LLM_*` | 内置大模型地址、密钥、模型名 |
+| `HTTPS_PROXY` | 需要代理才能访问模型服务时填写；Node 内置 fetch 默认不读代理变量，后端已显式支持 |
 
 **验证码**：开发模式（`DEV_OTP=true`）下后端不真的发邮件或短信，验证码会打印在后端日志并回传给前端，页面会自动填入并用橙色提示块显示。接好 SMTP 或短信服务后把 `DEV_OTP` 设为 `false`。验证码在数据库里只存 SHA-256 摘要；同一接收方 1 分钟内最多请求 5 次。
 
 **大模型**：可在 `server/.env` 配内置模型，也可以在页面「模型设置」里填任意 OpenAI 兼容的第三方 API。
+
+> **注意**：`server/.env` 由后端启动时显式加载（`server/src/env.ts`）。修改后需重启后端进程才会生效。
+>
+> **填地址的要点**：API 地址通常以 `/v1` 结尾，例如 `https://api.deepseek.com/v1`；后端会自动补全 `/chat/completions`。**密钥与地址必须属于同一家服务商** —— 用 A 家的密钥配 B 家的地址，最典型的表现是连接超时或 401，而不是明确的鉴权错误。
+>
+> 配好后在「模型设置」里点 **测试连接**，会立即校验地址可达性、密钥有效性和模型是否存在，并给出具体结论，不用再发一条消息去猜哪里配错了。
 
 ## 6. 修改端口
 
@@ -152,7 +159,7 @@ PDF 与 DOCX 由**浏览器内**解析成文本后，连同原文件一起提交
 | 提示 `Port 5188 is already in use` | 前端开启了 `strictPort`，先停掉占用进程：`Get-NetTCPConnection -LocalPort 5188 -State Listen` 找到 PID 后 `Stop-Process -Id <PID> -Force` |
 | Prisma 报找不到 schema 或生成目录 | 在 `server/` 下执行 `npm run prisma:generate` |
 | 后端改了代码没生效 | `npm run dev` 是 watch 模式会自动重编译；用 `build` + `start` 时需先重新编译 |
-| 数据库连不上 | 检查 `server/.env` 的 `DATABASE_URL`，确认虚拟机 `192.168.100.101` 可访问且 PostgreSQL 已启动 |
+| 数据库连不上 | 检查 `server/.env` 的 `DATABASE_URL`，确认虚拟机 `192.168.100.101` 可访问、PostgreSQL 已启动，且库 `ai_support_kb` 已存在（建库：`CREATE DATABASE ai_support_kb;` 后执行 `npx prisma db push`） |
 | 上传中文文件名后显示乱码 | 已修复（multer 按 latin1 解析 multipart 文件名，后端会还原为 UTF-8）；若仍是乱码，说明后端未重新编译 |
 
 > 当前是本地开发版本，后端与数据库均未发布到线上；之前发布的链接属于早期云服务版。

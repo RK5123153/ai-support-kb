@@ -78,6 +78,26 @@ export class ChatController {
   }
 
   /**
+   * 模型连通性自检：验证地址可达、密钥有效、模型存在。
+   * 用户在设置里填完 API 后可以立刻看到明确结论，
+   * 而不是发一条消息去猜哪里配错了。
+   */
+  @Post('llm-check')
+  async llmCheck(@Body() body: { baseUrl?: string; apiKey?: string; model?: string }) {
+    const baseUrl = body?.baseUrl?.trim() || process.env.BUILTIN_LLM_BASE_URL || ''
+    const apiKey = body?.apiKey?.trim() || process.env.BUILTIN_LLM_API_KEY || ''
+    const model = body?.model?.trim() || process.env.BUILTIN_LLM_MODEL || 'gpt-4o-mini'
+
+    if (!baseUrl) {
+      return { ok: false, message: '未填写 API 地址' }
+    }
+    if (!apiKey) {
+      return { ok: false, message: '未填写 API Key' }
+    }
+    return this.llm.check(baseUrl, apiKey, model)
+  }
+
+  /**
    * 流式问答。消息由后端统一落库，前端只负责展示，
    * 避免同一条问答在两个接口各写一次。
    */

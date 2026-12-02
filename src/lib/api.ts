@@ -12,6 +12,22 @@ export async function deleteDoc(id: string): Promise<void> {
   await request(`/kb/documents/${id}`, { method: 'DELETE' })
 }
 
+/** 模型连通性自检结果 */
+export interface LlmCheckResult {
+  ok: boolean
+  message: string
+  detail?: string
+}
+
+/** 测试模型通道：地址可达性、密钥有效性、模型存在性 */
+export async function checkLlm(params: {
+  baseUrl: string
+  apiKey: string
+  model: string
+}): Promise<LlmCheckResult> {
+  return request<LlmCheckResult>('/chat/llm-check', { method: 'POST', body: params })
+}
+
 /** 会话 */
 export async function listConversations(): Promise<ConversationRow[]> {
   return request<ConversationRow[]>('/chat/conversations')
